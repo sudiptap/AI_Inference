@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>00-foundations</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">
+:root {
+--fg: #1a1a1a; --muted: #555; --bg: #ffffff;
+--accent: #2b6cb0; --border: #e2e8f0; --code-bg: #f6f8fa;
+--quote-bg: #f0f6ff; --quote-border: #2b6cb0;
+}
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+color: var(--fg); background: var(--bg);
+max-width: 820px; margin: 0 auto; padding: 2.2rem 1.4rem;
+line-height: 1.62; font-size: 16px;
+}
+h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; margin-top: 1.8em; }
+h1 { font-size: 1.9rem; border-bottom: 3px solid var(--accent); padding-bottom: .3em; margin-top: .2em; }
+h2 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: .25em; }
+h3 { font-size: 1.15rem; color: var(--muted); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+p, li { font-size: 1rem; }
+code {
+font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .88em;
+background: var(--code-bg); padding: .15em .4em; border-radius: 4px;
+}
+pre {
+background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+padding: 1em 1.1em; overflow-x: auto; line-height: 1.45;
+}
+pre code { background: none; padding: 0; font-size: .82em; }
+blockquote {
+background: var(--quote-bg); border-left: 4px solid var(--quote-border);
+margin: 1.2em 0; padding: .7em 1.1em; border-radius: 0 6px 6px 0; color: #234;
+}
+table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: .92rem; }
+th, td { border: 1px solid var(--border); padding: .5em .7em; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); font-weight: 700; }
+tr:nth-child(even) td { background: #fafbfc; }
+details { background: var(--quote-bg); border: 1px solid var(--border); border-radius: 6px; padding: .6em 1em; margin: 1em 0; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+@media print {
+body { max-width: none; padding: 0; font-size: 11pt; }
+h1, h2, h3 { page-break-after: avoid; }
+pre, blockquote, table, details { page-break-inside: avoid; }
+a { color: var(--fg); }
+}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">00-foundations</h1>
+</header>
+<h1 id="module-00--foundations-what-inference-actually-is">Module 00 —
+Foundations: what inference actually <em>is</em></h1>
+<ul>
+<li><strong>Runtime:</strong> ~18 min video / ~10 min read</li>
+<li><strong>Difficulty:</strong> ●○○</li>
+<li><strong>Prereqs:</strong> you know what a transformer and attention
+are</li>
+<li><strong>Hardware:</strong> none (whiteboard + laptop)</li>
+<li><strong>You ship:</strong> the mental model the whole season rests
+on</li>
+</ul>
+<h2 id="clapper-cold-open-the-hook">🎬 Cold open (the hook)</h2>
+<blockquote>
+<p>You already know how a transformer <em>learns</em>. But almost nobody
+can explain why generating token #500 is basically free while token #1
+is expensive — or why your GPU spends most of inference
+<em>waiting</em>, not computing. That gap is the whole field of serving.
+Let&#39;s close it.</p>
+</blockquote>
+<h2 id="dart-learning-objectives">🎯 Learning objectives</h2>
+<p>After this, the viewer can:</p>
+<ul>
+<li>Split inference into <strong>prefill</strong> and
+<strong>decode</strong> and say why they have opposite performance
+profiles.</li>
+<li>Explain the <strong>KV cache</strong>: what it stores, why it
+exists, and why it — not the weights — is what fills your VRAM at
+scale.</li>
+<li>State the two bottlenecks (<strong>compute-bound prefill</strong>,
+<strong>memory-bandwidth-bound decode</strong>) and predict which one a
+workload hits.</li>
+<li>Explain why <strong>batching</strong> is the single biggest
+throughput lever, and why naive batching wastes the GPU.</li>
+</ul>
+<h2 id="brain-mental-model">🧠 Mental model</h2>
+<p><strong>Training answers:</strong> &quot;given a whole sequence, what are
+the gradients?&quot; — one big parallel pass. <strong>Inference
+answers:</strong> &quot;given everything so far, what&#39;s the <em>next</em>
+token?&quot; — over and over, one token at a time. That autoregressive loop
+is where all the weirdness comes from.</p>
+<h3 id="prefill-vs-decode">Prefill vs decode</h3>
+<pre><code>PROMPT: &quot;The capital of France is&quot;          GENERATION: &quot; Paris&quot; &quot;.&quot; &lt;eos&gt;
+        └──────── prefill ────────┘         └──────── decode ────────┘
+   all tokens processed IN PARALLEL         one token per forward pass
+   → big matmuls, GPU compute-bound         → tiny matmuls, GPU bandwidth-bound</code></pre>
+<ul>
+<li><strong>Prefill</strong> (processing the prompt): every prompt token
+goes through the model at once. Huge, dense matrix multiplies. The GPU&#39;s
+<em>compute</em> (FLOPs) is the limit. This is the &quot;expensive first
+token&quot; — <strong>TTFT (time to first token)</strong>.</li>
+<li><strong>Decode</strong> (generating): you produce <strong>one token
+at a time</strong>, feeding it back in. Each step is a <em>tiny</em>
+matmul (batch of 1 token). The GPU can&#39;t stay busy — it&#39;s waiting to
+<em>read the weights from memory</em>. This is <strong>memory-bandwidth-
+bound</strong>, and it sets your <strong>tokens/sec</strong>.</li>
+</ul>
+<blockquote>
+<p>🔑 The counterintuitive punchline: during decode your expensive GPU
+is mostly <strong>idle on compute</strong>, starved by memory bandwidth.
+Everything in serving — batching, quantization, speculative decoding —
+is a trick to fix that.</p>
+</blockquote>
+<h3 id="the-kv-cache-the-star-of-the-season">The KV cache (the star of
+the season)</h3>
+<p>Attention at step <em>t</em> needs the Keys and Values of
+<strong>every previous token</strong>. Recomputing them each step would
+make generation O(n²) and quadratically slow. So we
+<strong>cache</strong> them:</p>
+<pre><code>step 1: compute K,V for token 1                    → store
+step 2: compute K,V for token 2 only, reuse 1      → store   (not recompute 1!)
+step 3: compute K,V for token 3 only, reuse 1–2    → store
+...</code></pre>
+<p>That cache is the <strong>KV cache</strong>. Consequences that
+dominate the rest of the season:</p>
+<ul>
+<li>KV cache size =
+<code>2 × layers × kv_heads × head_dim × seq_len × batch × bytes</code>.
+It grows <strong>linearly with context length and batch
+size</strong>.</li>
+<li>For long contexts and many users, <strong>the KV cache is bigger
+than the model weights.</strong> This is why &quot;the model fits in 128 GB&quot;
+isn&#39;t the whole story — you need room for weights <strong>plus</strong>
+everyone&#39;s KV cache.</li>
+<li>Managing this memory well is literally what made vLLM famous
+(<strong>PagedAttention</strong>, Module 01).</li>
+</ul>
+<p>📹 FILM: draw the KV cache filling up as tokens stream. Then show the
+size formula and plug in real numbers (e.g. 128 users × 8k context) —
+watch it dwarf a 7B model&#39;s weights.</p>
+<h3 id="why-batching-is-everything">Why batching is everything</h3>
+<p>Because decode is memory-bound, loading the weights once to serve
+<strong>one</strong> token is wasteful — you paid the bandwidth cost
+anyway. So load them once and compute <strong>many</strong> sequences&#39;
+next-tokens together. Throughput scales with batch size <em>almost for
+free</em> until you run out of KV-cache memory.</p>
+<pre><code>batch=1  : read all weights, do 1 token   → terrible $/token
+batch=64 : read all weights, do 64 tokens → ~64× throughput, same weight-read</code></pre>
+<p>The catch: requests arrive at different times and finish at different
+lengths. <strong>Static</strong> batching stalls (fast requests wait for
+slow ones). The fix is <strong>continuous batching</strong> — swap
+finished sequences out and new ones in every step. That&#39;s Module 01&#39;s
+headline feature.</p>
+<h2 id="microscope-hands-on-lab-light--this-module-is-conceptual">🔬
+Hands-on lab (light — this module is conceptual)</h2>
+<p>Make the abstraction concrete with a 5-line experiment on any laptop
+with an API or a tiny local model:</p>
+<ol type="1">
+<li>Time a request with a <strong>short</strong> prompt, long
+generation.</li>
+<li>Time a request with a <strong>very long</strong> prompt, short
+generation.</li>
+<li>Compare TTFT vs total time. See prefill cost show up in #2&#39;s TTFT
+and decode cost show up in #1&#39;s total.</li>
+</ol>
+<p>📹 FILM: the two timings side by side. The long-prompt request has a
+big pause <em>before</em> the first token (prefill); the long-generation
+one streams steadily (decode). You can <em>see</em> the two regimes.</p>
+<h2 id="collision-gotchas">💥 Gotchas</h2>
+<ul>
+<li>&quot;Bigger GPU = faster generation&quot; — only for prefill and for fitting
+more batch. Single-stream decode speed is capped by <strong>memory
+bandwidth</strong>, not FLOPs. An H100 isn&#39;t 5× a 4090 at batch-1
+decode.</li>
+<li>People size hardware by model weights and forget the <strong>KV
+cache</strong>. Under load, that&#39;s the memory that OOMs you.</li>
+</ul>
+<h2 id="repeat-recap--one-liner">🔁 Recap + one-liner</h2>
+<ul>
+<li>Inference = a one-token-at-a-time loop → prefill (compute-bound) +
+decode (bandwidth-bound).</li>
+<li>The <strong>KV cache</strong> trades memory for avoiding
+recomputation, and it&#39;s what actually fills your VRAM at scale.</li>
+<li><strong>Batching</strong> is the master throughput lever because
+decode is memory-bound.</li>
+</ul>
+<blockquote>
+<p><strong>Serving is the art of keeping a memory-starved GPU busy.
+Every trick in this season is a variation on that one
+sentence.</strong></p>
+</blockquote>
+<h2 id="question-audience-quiz">❓ Audience quiz</h2>
+<ol type="1">
+<li>You send a 4,000-token prompt and ask for 10 tokens back. Which
+phase dominates latency, and which hardware spec matters most?</li>
+<li>Two setups have identical GPUs. One serves 1 user, one serves 50.
+Why does the 50-user box get <em>more total tokens/sec</em> out of the
+same silicon?</li>
+<li>You have 128 GB and a model with 60 GB of weights. Why can you
+<em>not</em> assume you can serve 68 GB worth of concurrent
+requests?</li>
+</ol>
+<details><summary>Answers</summary>
+
+<ol type="1">
+<li><strong>Prefill</strong> dominates (4k tokens processed, only 10
+generated) → <strong>compute (FLOPs)</strong> and TTFT. 2.
+<strong>Continuous batching</strong>: weights are read from memory once
+per step and amortized across 50 sequences — decode is memory-bound, so
+the extra compute is nearly free. 3. The remaining ~68 GB must hold the
+<strong>KV cache</strong> for all in-flight requests (grows with context
+× batch), plus activation/framework overhead — it fills far faster than
+&quot;68 GB of prompts.&quot;</li>
+</ol>
+</details>
+</body>
+</html>

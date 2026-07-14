@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>PRODUCTION</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">
+:root {
+--fg: #1a1a1a; --muted: #555; --bg: #ffffff;
+--accent: #2b6cb0; --border: #e2e8f0; --code-bg: #f6f8fa;
+--quote-bg: #f0f6ff; --quote-border: #2b6cb0;
+}
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+color: var(--fg); background: var(--bg);
+max-width: 820px; margin: 0 auto; padding: 2.2rem 1.4rem;
+line-height: 1.62; font-size: 16px;
+}
+h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; margin-top: 1.8em; }
+h1 { font-size: 1.9rem; border-bottom: 3px solid var(--accent); padding-bottom: .3em; margin-top: .2em; }
+h2 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: .25em; }
+h3 { font-size: 1.15rem; color: var(--muted); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+p, li { font-size: 1rem; }
+code {
+font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .88em;
+background: var(--code-bg); padding: .15em .4em; border-radius: 4px;
+}
+pre {
+background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+padding: 1em 1.1em; overflow-x: auto; line-height: 1.45;
+}
+pre code { background: none; padding: 0; font-size: .82em; }
+blockquote {
+background: var(--quote-bg); border-left: 4px solid var(--quote-border);
+margin: 1.2em 0; padding: .7em 1.1em; border-radius: 0 6px 6px 0; color: #234;
+}
+table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: .92rem; }
+th, td { border: 1px solid var(--border); padding: .5em .7em; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); font-weight: 700; }
+tr:nth-child(even) td { background: #fafbfc; }
+details { background: var(--quote-bg); border: 1px solid var(--border); border-radius: 6px; padding: .6em 1em; margin: 1em 0; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+@media print {
+body { max-width: none; padding: 0; font-size: 11pt; }
+h1, h2, h3 { page-break-after: avoid; }
+pre, blockquote, table, details { page-break-inside: avoid; }
+a { color: var(--fg); }
+}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">PRODUCTION</h1>
+</header>
+<h1 id="production-playbook--turning-modules-into-videos--posts">Production
+playbook — turning modules into videos + posts</h1>
+<p>Each module is written to become <strong>both</strong> a YouTube
+episode and a blog post from one source. Here&#39;s the workflow.</p>
+<h2 id="the-episode-arc-reuse-every-time">The episode arc (reuse every
+time)</h2>
+<ol type="1">
+<li><strong>Cold open (0:00–0:20)</strong> — the module&#39;s 🎬 hook,
+spoken over the <em>end result</em> (the benchmark, the model loading,
+the chat working). Show the payoff first.</li>
+<li><strong>Stakes (0:20–1:00)</strong> — why this matters / the
+sovereignty thread. One line.</li>
+<li><strong>Mental model (2–5 min)</strong> — whiteboard/animate the 🧠
+section. One diagram, one analogy. Don&#39;t over-teach; the lab reinforces
+it.</li>
+<li><strong>Lab (bulk of the episode)</strong> — screen-record the 🔬
+steps live. Hit every <code>📹 FILM</code> beat. <strong>Show
+failures</strong>, then fixes.</li>
+<li><strong>Recap (last 1–2 min)</strong> — the three bullets + the bold
+one-liner as the outro card.</li>
+<li><strong>Quiz</strong> — pin question #1 as a comment; answer in the
+next episode&#39;s intro.</li>
+</ol>
+<h2 id="screen-recording-the-labs">Screen-recording the labs</h2>
+<ul>
+<li>Terminal at large font; light-on-dark or dark theme, high
+contrast.</li>
+<li>Keep a <strong>second pane with
+<code>watch nvidia-smi</code></strong> during any serving lab — memory
+moving on screen is the best visual this topic has.</li>
+<li>Pre-pull models/weights <strong>before</strong> recording (downloads
+are dead air); cut to the loaded state.</li>
+<li>Save real terminal output into
+<code>labs/&lt;module&gt;/expected_output.txt</code> so the blog version
+has copy-pasteable results.</li>
+</ul>
+<h2 id="titles--thumbnails-numbers-sell">Titles &amp; thumbnails
+(numbers sell)</h2>
+<ul>
+<li>Put the spicy number in the title: <em>&quot;Running a 357B Model at Home
+(2× GB10)&quot;</em>, <em>&quot;64 Users, 1 GPU — How Batching Works&quot;</em>.</li>
+<li>Thumbnail: the <code>nvidia-smi</code> memory bar or the tokens/sec
+graph + one big number.</li>
+<li>Avoid vague titles (&quot;Intro to Inference&quot;). Lead with the concrete
+feat.</li>
+</ul>
+<h2 id="blog-version-same-source">Blog version (same source)</h2>
+<ul>
+<li>The module <code>.md</code> is ~80% of the post already. Expand the
+🧠 section with the diagrams as images; embed the <code>📹 FILM</code>
+moments as GIFs/screenshots.</li>
+<li>Put the quiz <code>&lt;details&gt;</code> blocks in verbatim — they
+render as spoilers.</li>
+<li>Cross-link modules as a series; the README table is your series
+index.</li>
+</ul>
+<h2 id="season-framing-the-throughline">Season framing (the
+throughline)</h2>
+<p>Open episode 00 and close episode 06 on the <strong>same
+thesis</strong>: <em>owning the inference stack is a durable
+skill/edge.</em> Every module is a rung: fits-on-one-box →
+split-across-GPUs → split-across-machines → host-the-real-thing →
+cluster-the- big-one → operate-it-for-real. State the rung explicitly at
+each episode&#39;s start so the arc is legible.</p>
+<h2 id="suggested-cadence">Suggested cadence</h2>
+<p>One module every 1–2 weeks → a ~7-episode season over a quarter.
+Build the lab, <em>then</em> record — never debug on camera unless the
+debugging IS the lesson (it often is).</p>
+</body>
+</html>

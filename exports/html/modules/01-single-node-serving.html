@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>01-single-node-serving</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">
+:root {
+--fg: #1a1a1a; --muted: #555; --bg: #ffffff;
+--accent: #2b6cb0; --border: #e2e8f0; --code-bg: #f6f8fa;
+--quote-bg: #f0f6ff; --quote-border: #2b6cb0;
+}
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+color: var(--fg); background: var(--bg);
+max-width: 820px; margin: 0 auto; padding: 2.2rem 1.4rem;
+line-height: 1.62; font-size: 16px;
+}
+h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; margin-top: 1.8em; }
+h1 { font-size: 1.9rem; border-bottom: 3px solid var(--accent); padding-bottom: .3em; margin-top: .2em; }
+h2 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: .25em; }
+h3 { font-size: 1.15rem; color: var(--muted); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+p, li { font-size: 1rem; }
+code {
+font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .88em;
+background: var(--code-bg); padding: .15em .4em; border-radius: 4px;
+}
+pre {
+background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+padding: 1em 1.1em; overflow-x: auto; line-height: 1.45;
+}
+pre code { background: none; padding: 0; font-size: .82em; }
+blockquote {
+background: var(--quote-bg); border-left: 4px solid var(--quote-border);
+margin: 1.2em 0; padding: .7em 1.1em; border-radius: 0 6px 6px 0; color: #234;
+}
+table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: .92rem; }
+th, td { border: 1px solid var(--border); padding: .5em .7em; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); font-weight: 700; }
+tr:nth-child(even) td { background: #fafbfc; }
+details { background: var(--quote-bg); border: 1px solid var(--border); border-radius: 6px; padding: .6em 1em; margin: 1em 0; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+@media print {
+body { max-width: none; padding: 0; font-size: 11pt; }
+h1, h2, h3 { page-break-after: avoid; }
+pre, blockquote, table, details { page-break-inside: avoid; }
+a { color: var(--fg); }
+}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">01-single-node-serving</h1>
+</header>
+<h1 id="module-01--single-node-serving-on-the-gb10">Module 01 —
+Single-node serving on the GB10</h1>
+<ul>
+<li><strong>Runtime:</strong> ~25 min video / ~15 min read</li>
+<li><strong>Difficulty:</strong> ●●○</li>
+<li><strong>Prereqs:</strong> Module 00</li>
+<li><strong>Hardware:</strong> GB10 (Grace-Blackwell, ~128 GB
+unified)</li>
+<li><strong>You ship:</strong> a real OpenAI-compatible endpoint + a
+throughput benchmark</li>
+</ul>
+<h2 id="clapper-cold-open-the-hook">🎬 Cold open (the hook)</h2>
+<blockquote>
+<p>By the end of this video I&#39;ll have a ChatGPT-style API running on a
+box in my house — no cloud, no API key, my hardware. And I&#39;ll show you
+the exact moment &quot;continuous batching&quot; turns one lonely GPU into a
+server that shrugs off 64 simultaneous users.</p>
+</blockquote>
+<h2 id="dart-learning-objectives">🎯 Learning objectives</h2>
+<p>After this, the viewer can:</p>
+<ul>
+<li>Install and run <strong>vLLM</strong> to serve a model with an
+OpenAI-compatible API.</li>
+<li>Explain <strong>PagedAttention</strong> and <strong>continuous
+batching</strong> and <em>see</em> their effect.</li>
+<li>Benchmark throughput vs concurrency and read the tokens/sec
+curve.</li>
+<li>Understand the GB10-specific wrinkles (Grace <strong>ARM</strong>
+CPU, unified memory, NVFP4).</li>
+</ul>
+<h2 id="brain-mental-model">🧠 Mental model</h2>
+<p>vLLM&#39;s whole pitch is Module 00&#39;s problem, solved:</p>
+<ul>
+<li><strong>PagedAttention</strong> — instead of reserving one big
+contiguous KV-cache slab per request (wasteful, fragments memory), it
+pages the KV cache like an OS pages RAM. Fixed-size blocks, allocated on
+demand. Result: <strong>2–4× more concurrent requests</strong> in the
+same memory.</li>
+<li><strong>Continuous batching</strong> — every decode step, finished
+sequences leave and queued ones join. No request waits for the slowest
+one in its batch.</li>
+</ul>
+<pre><code>Static batching:     [req A ====][idle....]   ← A waits for D to finish
+                     [req D ==========]
+Continuous batching: [req A ===]→[req E ==]    ← E slots in the instant A ends
+                     [req D ==========]</code></pre>
+<h3 id="gb10-specifics-call-these-out--they-trip-people-up">GB10
+specifics (call these out — they trip people up)</h3>
+<ul>
+<li><strong>Grace CPU is ARM (aarch64), not x86.</strong> Some Python
+wheels differ; use ARM/CUDA-ARM builds. This is the #1 &quot;why won&#39;t it
+install&quot; issue.</li>
+<li><strong>Unified coherent memory</strong> (~128 GB shared CPU+GPU).
+No separate &quot;VRAM&quot; number — weights + KV cache + activations all draw
+from the one pool. Watch it as one budget.</li>
+<li><strong>NVFP4</strong> is the native 4-bit format (Module 02). At
+BF16 you&#39;ll fit ~30B-class models comfortably; 4-bit gets you to
+~100B-class.</li>
+</ul>
+<h2 id="microscope-hands-on-lab">🔬 Hands-on lab</h2>
+<blockquote>
+<p>Runnable version: <a href="../labs/01_single_node/"><code>labs/01_single_node/</code></a>.</p>
+</blockquote>
+<h3 id="1-environment-arm--cuda">1. Environment (ARM + CUDA)</h3>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># On the GB10. Confirm the arch first — this is the gotcha.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">uname</span> <span class="at">-m</span>            <span class="co"># expect: aarch64</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">nvidia-smi</span>          <span class="co"># confirm Blackwell GPU + driver visible</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-m</span> venv ~/venvs/vllm <span class="kw">&amp;&amp;</span> <span class="bu">source</span> ~/venvs/vllm/bin/activate</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">--upgrade</span> pip</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install vllm    <span class="co"># pulls the CUDA build; on ARM confirm it resolves a GPU wheel</span></span></code></pre></div>
+<p>📹 FILM: <code>uname -m</code> → <code>aarch64</code>. Say out loud:
+&quot;this is not your laptop&#39;s x86 — watch the wheels.&quot;</p>
+<h3 id="2-serve-a-small-model-get-a-win-fast">2. Serve a small model
+(get a win fast)</h3>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">vllm</span> serve meta-llama/Llama-3.1-8B-Instruct <span class="dt">\</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--max-model-len</span> 8192 <span class="dt">\</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--gpu-memory-utilization</span> 0.85</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># → serves an OpenAI-compatible API on http://localhost:8000</span></span></code></pre></div>
+<h3 id="3-talk-to-it-identical-to-the-openai-sdk--thats-the-point">3.
+Talk to it (identical to the OpenAI SDK — that&#39;s the point)</h3>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> http://localhost:8000/v1/chat/completions <span class="dt">\</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-H</span> <span class="st">&quot;Content-Type: application/json&quot;</span> <span class="dt">\</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">-d</span> <span class="st">&#39;{&quot;model&quot;:&quot;meta-llama/Llama-3.1-8B-Instruct&quot;,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="st">       &quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;Explain a KV cache in one sentence.&quot;}]}&#39;</span> <span class="kw">|</span> <span class="ex">jq</span> .</span></code></pre></div>
+<p>📹 FILM: the response. &quot;That&#39;s a chatbot API. On my hardware. Zero
+cloud.&quot;</p>
+<h3 id="4-the-money-shot--benchmark-concurrency">4. The money shot —
+benchmark concurrency</h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># vLLM ships a benchmark; or use the lab script.</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> vllm.entrypoints.benchmark <span class="dt">\</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--model</span> meta-llama/Llama-3.1-8B-Instruct <span class="dt">\</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--num-prompts</span> 200 <span class="at">--request-rate</span> inf   <span class="co"># blast it</span></span></code></pre></div>
+<p>Run it at concurrency 1, 8, 32, 64. Plot <strong>tokens/sec vs
+concurrency</strong>. 📹 FILM: the curve climbing hard from 1→32 then
+flattening. Narrate: &quot;same GPU, same weights — batching is doing all of
+this. And it flattens when the <strong>KV cache</strong> runs out,
+exactly like Module 00 predicted.&quot;</p>
+<h3 id="5-watch-memory-while-you-scale">5. Watch memory while you
+scale</h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">watch</span> <span class="at">-n0.5</span> nvidia-smi   <span class="co"># in a second pane, during the benchmark</span></span></code></pre></div>
+<p>📹 FILM: memory climbing with concurrency. Point at it: &quot;weights are
+fixed; that growth is KV cache.&quot;</p>
+<h2 id="collision-gotchas">💥 Gotchas</h2>
+<ul>
+<li><strong><code>pip install vllm</code> on aarch64</strong> may
+resolve a CPU-only or missing wheel. Check
+<code>python -c &quot;import torch; print(torch.cuda.is_available())&quot;</code>
+→ must be <code>True</code>. If not, you installed the wrong build.</li>
+<li><strong><code>--gpu-memory-utilization</code> too high</strong> →
+OOM the moment concurrency ramps (KV cache has no room). Start at 0.85,
+not 0.95.</li>
+<li><strong><code>--max-model-len</code> too high</strong> → each
+request reserves more KV budget → fewer concurrent users. Tune it to
+your real prompt lengths.</li>
+<li><strong>This port fights your other services.</strong> Your
+whisper_remote uses 5050; pick a clean port for vLLM and mind the
+launchd service if it&#39;s running.</li>
+</ul>
+<h2 id="repeat-recap--one-liner">🔁 Recap + one-liner</h2>
+<ul>
+<li>vLLM = PagedAttention (memory efficiency) + continuous batching
+(throughput), behind an OpenAI-compatible API.</li>
+<li>On the GB10, mind <strong>ARM wheels</strong> and treat the ~128 GB
+as <strong>one</strong> budget.</li>
+<li>The throughput-vs-concurrency curve is Module 00&#39;s theory made
+visible.</li>
+</ul>
+<blockquote>
+<p><strong>You don&#39;t need the cloud to have &quot;the API.&quot; You need vLLM and
+a box you own.</strong></p>
+</blockquote>
+<h2 id="question-audience-quiz">❓ Audience quiz</h2>
+<ol type="1">
+<li>Your endpoint is fast for 1 user but OOMs at 40. Which flag do you
+reach for first, and what&#39;s physically running out?</li>
+<li>Why is vLLM&#39;s API OpenAI-compatible on purpose — what does that
+unlock for the rest of your stack?</li>
+<li>You install vLLM on the GB10 and generation is bizarrely slow /
+falls back to CPU. What&#39;s the first thing to check?</li>
+</ol>
+<details><summary>Answers</summary>
+
+<ol type="1">
+<li>Lower <code>--gpu-memory-utilization</code> /
+<code>--max-model-len</code> — you&#39;re out of <strong>KV cache</strong>
+headroom, not weights. 2. Any tool built for the OpenAI SDK (agents,
+your whisper_remote router, LangChain, etc.) points at your box by
+changing only the <code>base_url</code> — zero code rewrite, full
+sovereignty. 3. <code>torch.cuda.is_available()</code> — on
+<strong>aarch64</strong> it&#39;s easy to land a CPU-only wheel; confirm the
+CUDA-ARM build.</li>
+</ol>
+</details>
+</body>
+</html>

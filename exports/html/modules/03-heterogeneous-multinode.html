@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>03-heterogeneous-multinode</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">
+:root {
+--fg: #1a1a1a; --muted: #555; --bg: #ffffff;
+--accent: #2b6cb0; --border: #e2e8f0; --code-bg: #f6f8fa;
+--quote-bg: #f0f6ff; --quote-border: #2b6cb0;
+}
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+color: var(--fg); background: var(--bg);
+max-width: 820px; margin: 0 auto; padding: 2.2rem 1.4rem;
+line-height: 1.62; font-size: 16px;
+}
+h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; margin-top: 1.8em; }
+h1 { font-size: 1.9rem; border-bottom: 3px solid var(--accent); padding-bottom: .3em; margin-top: .2em; }
+h2 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: .25em; }
+h3 { font-size: 1.15rem; color: var(--muted); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+p, li { font-size: 1rem; }
+code {
+font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .88em;
+background: var(--code-bg); padding: .15em .4em; border-radius: 4px;
+}
+pre {
+background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+padding: 1em 1.1em; overflow-x: auto; line-height: 1.45;
+}
+pre code { background: none; padding: 0; font-size: .82em; }
+blockquote {
+background: var(--quote-bg); border-left: 4px solid var(--quote-border);
+margin: 1.2em 0; padding: .7em 1.1em; border-radius: 0 6px 6px 0; color: #234;
+}
+table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: .92rem; }
+th, td { border: 1px solid var(--border); padding: .5em .7em; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); font-weight: 700; }
+tr:nth-child(even) td { background: #fafbfc; }
+details { background: var(--quote-bg); border: 1px solid var(--border); border-radius: 6px; padding: .6em 1em; margin: 1em 0; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+@media print {
+body { max-width: none; padding: 0; font-size: 11pt; }
+h1, h2, h3 { page-break-after: avoid; }
+pre, blockquote, table, details { page-break-inside: avoid; }
+a { color: var(--fg); }
+}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">03-heterogeneous-multinode</h1>
+</header>
+<h1 id="module-03--heterogeneous-multi-node-gb10--mac-mini">Module 03 —
+Heterogeneous multi-node (GB10 + Mac mini)</h1>
+<ul>
+<li><strong>Runtime:</strong> ~24 min / ~14 min read</li>
+<li><strong>Difficulty:</strong> ●●●</li>
+<li><strong>Prereqs:</strong> Modules 00–02</li>
+<li><strong>Hardware:</strong> GB10 (CUDA) + Mac mini (Apple
+Silicon/MLX), same LAN</li>
+<li><strong>You ship:</strong> one model running <em>split across two
+different machines</em></li>
+</ul>
+<h2 id="clapper-cold-open-the-hook">🎬 Cold open (the hook)</h2>
+<blockquote>
+<p>An NVIDIA box and a Mac, different chips, different memory, talking
+over my home Wi-Fi — running <em>one</em> model together. This is the
+messy, real-world version of distributed inference, and it teaches the
+lesson TP can&#39;t: <strong>the network is the enemy.</strong></p>
+</blockquote>
+<h2 id="dart-learning-objectives">🎯 Learning objectives</h2>
+<ul>
+<li>Explain <strong>pipeline parallelism (PP)</strong>: split the model
+by <em>layers</em> across nodes (node A: layers 0–N, node B: layers
+N+1–end), activations flow between them.</li>
+<li>Contrast PP vs TP: PP sends <em>far less</em> data across the link
+(once per node boundary, not every layer) → tolerant of slow
+interconnects.</li>
+<li>Run <strong>exo</strong> (or <code>llama.cpp</code> RPC) across GB10
++ Mac mini.</li>
+<li>Measure the network bottleneck and reason about when multi-node is
+worth it.</li>
+</ul>
+<h2 id="brain-mental-model">🧠 Mental model</h2>
+<pre><code>TP (Module 02): every layer split across GPUs, all-reduce each layer → chatty
+PP (this module): layers 0–19 → NODE A ──activations──▶ NODE B → layers 20–39
+                  one handoff per boundary → sips bandwidth, tolerates Ethernet</code></pre>
+<p><strong>exo</strong> discovers peers on the LAN and shards a model
+across them by memory, running the right backend per node
+(<strong>MLX</strong> on the Mac, <strong>CUDA</strong> on the GB10).
+It&#39;s the cleanest answer to &quot;I have mismatched hardware.&quot;</p>
+<blockquote>
+<p>🔑 The lesson of the season: <strong>PP is bandwidth-friendly, TP is
+bandwidth- hungry.</strong> You use TP <em>inside</em> a fast node and
+PP <em>between</em> nodes. Module 05&#39;s cluster combines both.</p>
+</blockquote>
+<h2 id="microscope-hands-on-lab">🔬 Hands-on lab</h2>
+<ol type="1">
+<li>Install exo on GB10 and Mac mini; put them on the same LAN.</li>
+<li>Launch — exo auto-discovers and shards a model across both.</li>
+<li>📹 FILM: exo&#39;s topology view showing layers split across two
+machines; a chat response whose compute physically spanned both.</li>
+<li>Benchmark tok/s: single GB10 vs GB10+Mac. Then throttle the network
+(or switch Wi-Fi→Ethernet) and re-measure.</li>
+<li>📹 FILM: the throughput <strong>cliff/gain</strong> as the link
+speed changes. Name the bottleneck.</li>
+</ol>
+<h2 id="collision-gotchas">💥 Gotchas</h2>
+<ul>
+<li>Adding a slow node can make things <strong>slower</strong> — the
+pipeline runs at the pace of its slowest stage + the link. Multi-node is
+for models that <em>don&#39;t fit</em>, not for speeding up ones that
+do.</li>
+<li>Wi-Fi jitter shows up as latency variance; wire it if you can.</li>
+<li>Mixed backends (MLX vs CUDA) mean quant formats differ per node —
+mind compatibility.</li>
+</ul>
+<h2 id="repeat-recap--one-liner">🔁 Recap + one-liner</h2>
+<ul>
+<li>Pipeline parallelism splits by layers; cheap on bandwidth; ideal
+across nodes.</li>
+<li>exo makes heterogeneous (Mac + NVIDIA) clusters trivial to stand
+up.</li>
+</ul>
+<blockquote>
+<p><strong>Split <em>within</em> a node with TP; split <em>between</em>
+nodes with PP. The wire decides which you can afford.</strong></p>
+</blockquote>
+<h2 id="question-audience-quiz">❓ Audience quiz</h2>
+<ol type="1">
+<li>Why does pipeline parallelism survive a slow network when tensor
+parallelism doesn&#39;t?</li>
+<li>You add the Mac mini and tok/s <em>drops</em>. Give two plausible
+reasons.</li>
+<li>When is multi-node inference the <em>wrong</em> choice?</li>
+</ol>
+<details><summary>Answers</summary>
+
+<ol type="1">
+<li>PP crosses the link once per node boundary (small activation
+tensors); TP all-reduces every layer. 2. The Mac stage is slower than
+the GB10 stage (pipeline runs at slowest stage), and/or link latency
+dominates the handoff. 3. When the model already fits on one node — you
+add communication overhead for no capacity gain.</li>
+</ol>
+</details>
+</body>
+</html>
